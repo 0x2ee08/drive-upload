@@ -135,6 +135,47 @@
       color: var(--muted);
     }
 
+    .field.invalid {
+      border-color: var(--err);
+    }
+
+    .field-err {
+      display: none;
+      margin-top: -8px;
+      font-size: 12.5px;
+      color: var(--err);
+      padding-left: 2px;
+    }
+
+    .field-err.show {
+      display: block;
+    }
+
+    .ios-tip {
+      display: none;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+      padding: 0 4px;
+    }
+
+    .ios-tip.show {
+      display: block;
+    }
+
+    .picker-wait {
+      display: none;
+      font-size: 12.5px;
+      color: var(--bar);
+      text-align: center;
+      padding: 2px 4px;
+    }
+
+    .picker-wait.show {
+      display: block;
+    }
+
     .pin-box {
       display: none;
       gap: 8px;
@@ -469,10 +510,12 @@
       class="field"
       type="text"
       maxlength="80"
+      required
       autocomplete="name"
-      placeholder="Tên của bạn (không bắt buộc)"
-      aria-label="Tên của bạn (không bắt buộc)"
+      placeholder="Tên của bạn (bắt buộc)"
+      aria-label="Tên của bạn (bắt buộc)"
     >
+    <div id="name-err" class="field-err" role="alert">Vui lòng nhập tên của bạn trước khi chọn ảnh.</div>
 
     <div id="pin-box" class="pin-box">
       <div class="pin-row">
@@ -500,9 +543,17 @@
       <span class="drop-hint">Chọn nhiều tệp cùng lúc • Không giới hạn dung lượng</span>
     </button>
 
+    <div id="picker-wait" class="picker-wait" aria-live="polite">
+      Đang lấy ảnh từ thiết bị, vui lòng chờ giây lát...
+    </div>
+
     <div class="alt-picker">
       <button id="any-btn" class="link-btn" type="button">Hoặc chọn loại tệp khác (ZIP, RAW, tài liệu...)</button>
     </div>
+
+    <p id="ios-tip" class="ios-tip">
+      Mẹo iPhone: chọn mỗi lần ~30–50 ảnh để tránh treo trình chọn ảnh (bạn có thể chọn thêm đợt tiếp theo ngay khi đang tải).
+    </p>
 
     <input id="media-input" class="sr-only" type="file" multiple accept="image/*,video/*">
     <input id="any-input" class="sr-only" type="file" multiple>
@@ -542,7 +593,10 @@
       var DIRECT_CHUNK_SIZE = 16 * 1024 * 1024;     // 16 MB (exact multiple of 256 KiB)
       var PROXY_CHUNK_SIZE = 4 * 1024 * 1024;       // 4 MB (exact multiple of 256 KiB)
       var MAX_RETRIES = 3;
-      var IS_MOBILE = window.innerWidth < 640 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var IS_MOBILE = window.innerWidth < 640 || IS_IOS || /Android/i.test(navigator.userAgent);
+      var REQUIRE_NAME = cfg.REQUIRE_NAME !== false;
 
       var EXT_MIME = {
         jpg: 'image/jpeg',
@@ -580,12 +634,15 @@
       var elSubtitle = document.getElementById('subtitle');
       var elSetupBanner = document.getElementById('setup-banner');
       var elNameInput = document.getElementById('name-input');
+      var elNameErr = document.getElementById('name-err');
       var elPinBox = document.getElementById('pin-box');
       var elPinInput = document.getElementById('pin-input');
       var elPinSubmit = document.getElementById('pin-submit');
       var elPinMsg = document.getElementById('pin-msg');
       var elDropzone = document.getElementById('dropzone');
       var elDropTitle = document.getElementById('drop-title');
+      var elPickerWait = document.getElementById('picker-wait');
+      var elIosTip = document.getElementById('ios-tip');
       var elAnyBtn = document.getElementById('any-btn');
       var elMediaInput = document.getElementById('media-input');
       var elAnyInput = document.getElementById('any-input');
@@ -606,9 +663,17 @@
       }
       if (cfg.SHOW_NAME_INPUT === false) {
         elNameInput.style.display = 'none';
+        REQUIRE_NAME = false;
+      }
+      if (!REQUIRE_NAME) {
+        elNameInput.required = false;
+        elNameInput.placeholder = 'Tên của bạn (không bắt buộc)';
       }
       if (!IS_MOBILE) {
         elDropTitle.textContent = 'Kéo thả hoặc chọn ảnh, video';
+      }
+      if (IS_IOS) {
+        elIosTip.classList.add('show');
       }
       if (!IS_CONFIGURED) {
         elSetupBanner.classList.add('show');
@@ -620,11 +685,33 @@
         if (savedName) elNameInput.value = savedName;
       } catch (_) {}
 
+      elNameInput.addEventListener('focus', clearPickerWait);
+
       elNameInput.addEventListener('input', function () {
+        var val = elNameInput.value.trim();
+        if (val) {
+          elNameInput.classList.remove('invalid');
+          elNameErr.classList.remove('show');
+        }
         try {
-          localStorage.setItem('drive_uploader_name', elNameInput.value.trim());
+          localStorage.setItem('drive_uploader_name', val);
         } catch (_) {}
       });
+
+      function ensureUploaderName() {
+        if (!REQUIRE_NAME) return true;
+        var val = elNameInput.value.trim();
+        if (val) {
+          elNameInput.classList.remove('invalid');
+          elNameErr.classList.remove('show');
+          return true;
+        }
+        elNameInput.classList.add('invalid');
+        elNameErr.classList.add('show');
+        elNameInput.focus();
+        elNameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return false;
+      }
 
       var currentPin = '';
       try {
@@ -641,6 +728,31 @@
       var speedSamples = [];
       var summaryTimer = null;
       var wakeLock = null;
+      var waitingForPicker = false;
+      var pickerWaitTimer = null;
+
+      function markPickerOpen() {
+        waitingForPicker = true;
+        clearTimeout(pickerWaitTimer);
+      }
+
+      function clearPickerWait() {
+        waitingForPicker = false;
+        clearTimeout(pickerWaitTimer);
+        elPickerWait.classList.remove('show');
+      }
+
+      function onReturnFromPicker() {
+        if (!waitingForPicker) return;
+        clearTimeout(pickerWaitTimer);
+        pickerWaitTimer = setTimeout(function () {
+          if (waitingForPicker) {
+            elPickerWait.classList.add('show');
+          }
+        }, 450);
+      }
+
+      window.addEventListener('focus', onReturnFromPicker);
 
       // Custom error type to detect browser CORS block on direct PUT
       function CorsBlockedError(message) {
@@ -651,14 +763,22 @@
 
       // Events: File selection
       elDropzone.addEventListener('click', function () {
+        if (!ensureUploaderName()) return;
+        markPickerOpen();
         elMediaInput.click();
       });
 
       elAnyBtn.addEventListener('click', function () {
+        if (!ensureUploaderName()) return;
+        markPickerOpen();
         elAnyInput.click();
       });
 
+      elMediaInput.addEventListener('cancel', clearPickerWait);
+      elAnyInput.addEventListener('cancel', clearPickerWait);
+
       elMediaInput.addEventListener('change', function () {
+        clearPickerWait();
         if (elMediaInput.files && elMediaInput.files.length) {
           enqueueFiles(Array.prototype.slice.call(elMediaInput.files));
         }
@@ -666,6 +786,7 @@
       });
 
       elAnyInput.addEventListener('change', function () {
+        clearPickerWait();
         if (elAnyInput.files && elAnyInput.files.length) {
           enqueueFiles(Array.prototype.slice.call(elAnyInput.files));
         }
@@ -702,6 +823,7 @@
         e.preventDefault();
         dragDepth = 0;
         elDropzone.classList.remove('dragging');
+        if (!ensureUploaderName()) return;
 
         extractDroppedFiles(e.dataTransfer).then(function (files) {
           if (files.length) enqueueFiles(files);
@@ -715,6 +837,7 @@
         }
         var dt = e.clipboardData;
         if (!dt || !dt.files || !dt.files.length) return;
+        if (!ensureUploaderName()) return;
         enqueueFiles(Array.prototype.slice.call(dt.files));
       });
 
@@ -772,8 +895,11 @@
 
       // Re-acquire Wake Lock if mobile returns to tab while uploading
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && isBusy()) {
-          acquireWakeLock();
+        if (document.visibilityState === 'visible') {
+          onReturnFromPicker();
+          if (isBusy()) {
+            acquireWakeLock();
+          }
         }
       });
 
@@ -781,6 +907,9 @@
         if (!IS_CONFIGURED) {
           elSetupBanner.classList.add('show');
           elSetupBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+        if (!ensureUploaderName()) {
           return;
         }
 
@@ -922,6 +1051,7 @@
 
       function getConcurrency() {
         if (forceProxy) return 2;
+        if (IS_IOS) return 2;
         return IS_MOBILE ? 3 : 4;
       }
 
@@ -1055,6 +1185,8 @@
           .then(function () {
             item.loaded = item.size;
             item.state = 'done';
+            // Release File handle immediately to keep iOS Safari memory usage minimal across large batches
+            item.file = null;
             updateRowUI(item);
           })
           .catch(function (err) {

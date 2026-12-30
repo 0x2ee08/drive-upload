@@ -24,6 +24,9 @@ const CONFIG = {
   // TUỲ CHỌN: Nếu người gửi nhập tên, tự động tạo thư mục con theo tên đó trong thư mục chính.
   ALLOW_SUBFOLDER_BY_NAME: true,
 
+  // TUỲ CHỌN: Bắt buộc người gửi phải nhập tên trước khi upload.
+  REQUIRE_UPLOADER_NAME: true,
+
   // TUỲ CHỌN: Giới hạn các domain web được phép gọi API này.
   // Để mảng rỗng [] để cho phép mọi domain (Cloudflare Pages, GitHub Pages, Vercel, localhost...).
   // Ví dụ: ['https://up-anh.pages.dev', 'https://tenban.github.io']
@@ -179,6 +182,10 @@ function handleInitBatch_(body, origin) {
   }
   if (files.length > CONFIG.MAX_BATCH_SIZE) {
     return { ok: false, error: 'BATCH_TOO_LARGE' };
+  }
+
+  if (CONFIG.REQUIRE_UPLOADER_NAME && !sanitizeName_(body.uploader, '')) {
+    return { ok: false, error: 'NAME_REQUIRED' };
   }
 
   const targetFolderId = resolveTargetFolderId_(body.uploader);
