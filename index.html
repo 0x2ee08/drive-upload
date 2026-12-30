@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <title>Tải ảnh lên</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-hover: #f4f4f5;
+      --text: #111111;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --border-strong: #111111;
+      --accent: #111111;
+      --accent-fg: #ffffff;
+      --bar: #2563eb;
+      --ok: #16a34a;
+      --err: #dc2626;
+      --warn-bg: #fef9c3;
+      --warn-border: #fde047;
+      --warn-text: #854d0e;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0a0a0a;
+        --surface: #141414;
+        --surface-hover: #1c1c1e;
+        --text: #f5f5f5;
+        --muted: #9ca3af;
+        --border: #262626;
+        --border-strong: #e5e5e5;
+        --accent: #f5f5f5;
+        --accent-fg: #0a0a0a;
+        --bar: #3b82f6;
+        --ok: #22c55e;
+        --err: #f87171;
+        --warn-bg: #2e2508;
+        --warn-border: #713f12;
+        --warn-text: #fef08a;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: max(28px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      padding: 2px 2px 4px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .sub {
+      margin-top: 3px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .banner.show {
+      display: block;
+    }
+
+    .banner code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.07);
+    }
+
+    .field {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field:focus {
+      border-color: var(--border-strong);
+    }
+
+    .field::placeholder {
+      color: var(--muted);
+    }
+
+    .pin-box {
+      display: none;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      flex-direction: column;
+    }
+
+    .pin-box.show {
+      display: flex;
+    }
+
+    .pin-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pin-row .field {
+      flex: 1;
+    }
+
+    .pin-msg {
+      font-size: 12.5px;
+      color: var(--err);
+      min-height: 16px;
+    }
+
+    .btn-primary {
+      height: 44px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .btn-primary:active {
+      opacity: 0.85;
+    }
+
+    .dropzone {
+      width: 100%;
+      min-height: 176px;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      background: var(--surface);
+      color: var(--text);
+      border: 1.5px dashed var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+      font-family: inherit;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+      outline: none;
+    }
+
+    .dropzone.dragging {
+      border-style: solid;
+      border-color: var(--bar);
+      background: var(--surface-hover);
+    }
+
+    .drop-icon {
+      width: 28px;
+      height: 28px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .drop-title {
+      font-size: 15.5px;
+      font-weight: 600;
+    }
+
+    .drop-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .alt-picker {
+      text-align: center;
+      margin-top: -4px;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      touch-action: manipulation;
+    }
+
+    .link-btn:hover {
+      color: var(--text);
+    }
+
+    .summary {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .summary.show {
+      display: flex;
+    }
+
+    .summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .summary-text {
+      font-weight: 500;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .summary-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .summary-pct {
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .mini-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 12px;
+      font-family: inherit;
+      color: var(--text);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--border-strong);
+    }
+
+    .track {
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      background: var(--bar);
+      border-radius: 99px;
+      transition: width 0.14s linear;
+    }
+
+    .fill.done {
+      background: var(--ok);
+    }
+
+    .fill.has-err {
+      background: var(--err);
+    }
+
+    .list {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-y: auto;
+      max-height: 46vh;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .list.show {
+      display: block;
+    }
+
+    .row {
+      position: relative;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row:last-child {
+      border-bottom: none;
+    }
+
+    .row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .row-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .row-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .row-status {
+      flex-shrink: 0;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .row-status.ok {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .row-status.err {
+      color: var(--err);
+    }
+
+    .row-retry {
+      background: none;
+      border: 1px solid var(--err);
+      color: var(--err);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .row-err {
+      display: none;
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--err);
+      word-break: break-word;
+    }
+
+    .row-err.show {
+      display: block;
+    }
+
+    .row-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--bar);
+      transition: width 0.12s linear;
+    }
+
+    .row-bar.hide {
+      opacity: 0;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1 id="title">Tải ảnh lên</h1>
+      <p class="sub" id="subtitle">Giữ nguyên chất lượng gốc • Không cần đăng nhập</p>
+    </header>
+
+    <div id="setup-banner" class="banner">
+      Chưa cấu hình <code>GAS_URL</code> trong file <code>config.js</code>. Hãy dán link Web App Google Apps Script (kết thúc bằng <code>/exec</code>) để kích hoạt tải lên.
+    </div>
+
+    <input
+      id="name-input"
+      class="field"
+      type="text"
+      maxlength="80"
+      autocomplete="name"
+      placeholder="Tên của bạn (không bắt buộc)"
+      aria-label="Tên của bạn (không bắt buộc)"
+    >
+
+    <div id="pin-box" class="pin-box">
+      <div class="pin-row">
+        <input
+          id="pin-input"
+          class="field"
+          type="password"
+          inputmode="text"
+          autocomplete="off"
+          placeholder="Nhập mã PIN để tải lên"
+          aria-label="Mã PIN"
+        >
+        <button id="pin-submit" class="btn-primary" type="button">Xác nhận</button>
+      </div>
+      <div id="pin-msg" class="pin-msg"></div>
+    </div>
+
+    <button id="dropzone" class="dropzone" type="button">
+      <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 16V4"></path>
+        <path d="M7 9l5-5 5 5"></path>
+        <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
+      </svg>
+      <span class="drop-title" id="drop-title">Chọn ảnh hoặc video</span>
+      <span class="drop-hint">Chọn nhiều tệp cùng lúc • Không giới hạn dung lượng</span>
+    </button>
+
+    <div class="alt-picker">
+      <button id="any-btn" class="link-btn" type="button">Hoặc chọn loại tệp khác (ZIP, RAW, tài liệu...)</button>
+    </div>
+
+    <input id="media-input" class="sr-only" type="file" multiple accept="image/*,video/*">
+    <input id="any-input" class="sr-only" type="file" multiple>
+
+    <section id="summary" class="summary" aria-live="polite">
+      <div class="summary-top">
+        <span id="summary-text" class="summary-text">Đang chuẩn bị...</span>
+        <div class="summary-actions">
+          <span id="summary-pct" class="summary-pct">0%</span>
+          <button id="action-btn" class="mini-btn" type="button" hidden></button>
+        </div>
+      </div>
+      <div class="track">
+        <div id="total-fill" class="fill"></div>
+      </div>
+    </section>
+
+    <section id="list" class="list" aria-label="Danh sách tệp"></section>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var cfg = window.UPLOADER_CONFIG || {};
+      var GAS_URL = typeof cfg.GAS_URL === 'string' ? cfg.GAS_URL.trim() : '';
+      var HAS_GAS_RUNTIME = Boolean(
+        window.google && window.google.script && window.google.script.run
+      );
+      var IS_CONFIGURED =
+        Boolean(GAS_URL && GAS_URL.indexOf('PASTE_YOUR_') === -1 && /^https?:\/\//i.test(GAS_URL)) ||
+        HAS_GAS_RUNTIME;
+
+      var INIT_BATCH_SIZE = 10;
+      var DIRECT_SINGLE_PUT_MAX = 32 * 1024 * 1024; // 32 MB: single PUT for max photo speed
+      var DIRECT_CHUNK_SIZE = 16 * 1024 * 1024;     // 16 MB (exact multiple of 256 KiB)
+      var PROXY_CHUNK_SIZE = 4 * 1024 * 1024;       // 4 MB (exact multiple of 256 KiB)
+      var MAX_RETRIES = 3;
+      var IS_MOBILE = window.innerWidth < 640 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      var EXT_MIME = {
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        gif: 'image/gif',
+        webp: 'image/webp',
+        heic: 'image/heic',
+        heif: 'image/heif',
+        avif: 'image/avif',
+        bmp: 'image/bmp',
+        tif: 'image/tiff',
+        tiff: 'image/tiff',
+        svg: 'image/svg+xml',
+        dng: 'image/x-adobe-dng',
+        cr2: 'image/x-canon-cr2',
+        cr3: 'image/x-canon-cr3',
+        nef: 'image/x-nikon-nef',
+        arw: 'image/x-sony-arw',
+        mp4: 'video/mp4',
+        m4v: 'video/x-m4v',
+        mov: 'video/quicktime',
+        webm: 'video/webm',
+        mkv: 'video/x-matroska',
+        avi: 'video/x-msvideo',
+        '3gp': 'video/3gpp',
+        zip: 'application/zip',
+        rar: 'application/vnd.rar',
+        '7z': 'application/x-7z-compressed',
+        pdf: 'application/pdf',
+      };
+
+      // DOM elements
+      var elTitle = document.getElementById('title');
+      var elSubtitle = document.getElementById('subtitle');
+      var elSetupBanner = document.getElementById('setup-banner');
+      var elNameInput = document.getElementById('name-input');
+      var elPinBox = document.getElementById('pin-box');
+      var elPinInput = document.getElementById('pin-input');
+      var elPinSubmit = document.getElementById('pin-submit');
+      var elPinMsg = document.getElementById('pin-msg');
+      var elDropzone = document.getElementById('dropzone');
+      var elDropTitle = document.getElementById('drop-title');
+      var elAnyBtn = document.getElementById('any-btn');
+      var elMediaInput = document.getElementById('media-input');
+      var elAnyInput = document.getElementById('any-input');
+      var elSummary = document.getElementById('summary');
+      var elSummaryText = document.getElementById('summary-text');
+      var elSummaryPct = document.getElementById('summary-pct');
+      var elActionBtn = document.getElementById('action-btn');
+      var elTotalFill = document.getElementById('total-fill');
+      var elList = document.getElementById('list');
+
+      // Apply config
+      if (cfg.TITLE) {
+        elTitle.textContent = cfg.TITLE;
+        document.title = cfg.TITLE;
+      }
+      if (cfg.SUBTITLE) {
+        elSubtitle.textContent = cfg.SUBTITLE;
+      }
+      if (cfg.SHOW_NAME_INPUT === false) {
+        elNameInput.style.display = 'none';
+      }
+      if (!IS_MOBILE) {
+        elDropTitle.textContent = 'Kéo thả hoặc chọn ảnh, video';
+      }
+      if (!IS_CONFIGURED) {
+        elSetupBanner.classList.add('show');
+      }
+
+      // Restore saved uploader name & session PIN
+      try {
+        var savedName = localStorage.getItem('drive_uploader_name');
+        if (savedName) elNameInput.value = savedName;
+      } catch (_) {}
+
+      elNameInput.addEventListener('input', function () {
+        try {
+          localStorage.setItem('drive_uploader_name', elNameInput.value.trim());
+        } catch (_) {}
+      });
+
+      var currentPin = '';
+      try {
+        currentPin = sessionStorage.getItem('drive_uploader_pin') || '';
+      } catch (_) {}
+
+      // Upload state
+      var items = [];
+      var nextItemId = 1;
+      var activeUploads = 0;
+      var isInitializingBatch = false;
+      var pausedForPin = false;
+      var forceProxy = false;
+      var speedSamples = [];
+      var summaryTimer = null;
+      var wakeLock = null;
+
+      // Custom error type to detect browser CORS block on direct PUT
+      function CorsBlockedError(message) {
+        this.name = 'CorsBlockedError';
+        this.message = message || 'Direct CORS blocked';
+      }
+      CorsBlockedError.prototype = Object.create(Error.prototype);
+
+      // Events: File selection
+      elDropzone.addEventListener('click', function () {
+        elMediaInput.click();
+      });
+
+      elAnyBtn.addEventListener('click', function () {
+        elAnyInput.click();
+      });
+
+      elMediaInput.addEventListener('change', function () {
+        if (elMediaInput.files && elMediaInput.files.length) {
+          enqueueFiles(Array.prototype.slice.call(elMediaInput.files));
+        }
+        elMediaInput.value = '';
+      });
+
+      elAnyInput.addEventListener('change', function () {
+        if (elAnyInput.files && elAnyInput.files.length) {
+          enqueueFiles(Array.prototype.slice.call(elAnyInput.files));
+        }
+        elAnyInput.value = '';
+      });
+
+      // Events: Drag & Drop (whole window + dropzone, supports dropping folders on desktop)
+      var dragDepth = 0;
+      window.addEventListener('dragenter', function (e) {
+        if (hasFiles(e)) {
+          e.preventDefault();
+          dragDepth++;
+          elDropzone.classList.add('dragging');
+        }
+      });
+
+      window.addEventListener('dragover', function (e) {
+        if (hasFiles(e)) {
+          e.preventDefault();
+        }
+      });
+
+      window.addEventListener('dragleave', function (e) {
+        if (hasFiles(e)) {
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
+            elDropzone.classList.remove('dragging');
+          }
+        }
+      });
+
+      window.addEventListener('drop', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        dragDepth = 0;
+        elDropzone.classList.remove('dragging');
+
+        extractDroppedFiles(e.dataTransfer).then(function (files) {
+          if (files.length) enqueueFiles(files);
+        });
+      });
+
+      // Events: Paste from clipboard (desktop screenshots / copied images)
+      window.addEventListener('paste', function (e) {
+        if (document.activeElement === elNameInput || document.activeElement === elPinInput) {
+          return;
+        }
+        var dt = e.clipboardData;
+        if (!dt || !dt.files || !dt.files.length) return;
+        enqueueFiles(Array.prototype.slice.call(dt.files));
+      });
+
+      // Events: PIN submit
+      elPinSubmit.addEventListener('click', submitPin);
+      elPinInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') submitPin();
+      });
+
+      function submitPin() {
+        var val = elPinInput.value.trim();
+        if (!val) {
+          elPinMsg.textContent = 'Vui lòng nhập mã PIN.';
+          elPinInput.focus();
+          return;
+        }
+        currentPin = val;
+        try {
+          sessionStorage.setItem('drive_uploader_pin', currentPin);
+        } catch (_) {}
+        elPinMsg.textContent = '';
+        elPinBox.classList.remove('show');
+        pausedForPin = false;
+        pumpQueue();
+      }
+
+      // Events: Summary action button (Retry failed / Clear finished)
+      elActionBtn.addEventListener('click', function () {
+        var hasError = items.some(function (it) { return it.state === 'error'; });
+        if (hasError) {
+          items.forEach(function (it) {
+            if (it.state === 'error') {
+              resetItemForRetry(it);
+            }
+          });
+          pausedForPin = false;
+          scheduleSummaryUpdate();
+          pumpQueue();
+        } else if (activeUploads === 0 && !isInitializingBatch) {
+          items = [];
+          speedSamples = [];
+          elList.innerHTML = '';
+          elList.classList.remove('show');
+          elSummary.classList.remove('show');
+        }
+      });
+
+      // Prevent closing tab while uploads are active
+      window.addEventListener('beforeunload', function (e) {
+        if (isBusy()) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      // Re-acquire Wake Lock if mobile returns to tab while uploading
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && isBusy()) {
+          acquireWakeLock();
+        }
+      });
+
+      function enqueueFiles(fileList) {
+        if (!IS_CONFIGURED) {
+          elSetupBanner.classList.add('show');
+          elSetupBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+
+        var uploaderName = elNameInput.value.trim();
+        var frag = document.createDocumentFragment();
+
+        for (var i = 0; i < fileList.length; i++) {
+          var file = fileList[i];
+          if (!file) continue;
+
+          var item = {
+            id: nextItemId++,
+            file: file,
+            name: file.name || ('image_' + Date.now() + '.jpg'),
+            size: file.size || 0,
+            mimeType: inferMimeType(file),
+            uploader: uploaderName,
+            state: 'queued', // queued | initializing | ready | uploading | done | error
+            loaded: 0,
+            uploadUrl: '',
+            directCors: true,
+            errorMsg: '',
+            elStatus: null,
+            elErr: null,
+            elBar: null,
+          };
+
+          frag.appendChild(createRowElement(item));
+          items.push(item);
+        }
+
+        if (!items.length) return;
+
+        elList.appendChild(frag);
+        elList.classList.add('show');
+        elSummary.classList.add('show');
+        scheduleSummaryUpdate();
+        pumpQueue();
+      }
+
+      function createRowElement(item) {
+        var row = document.createElement('div');
+        row.className = 'row';
+
+        var top = document.createElement('div');
+        top.className = 'row-top';
+
+        var info = document.createElement('div');
+        info.className = 'row-info';
+
+        var nameEl = document.createElement('div');
+        nameEl.className = 'row-name';
+        nameEl.textContent = item.name;
+        nameEl.title = item.name;
+
+        var metaEl = document.createElement('div');
+        metaEl.className = 'row-meta';
+        metaEl.textContent = formatBytes(item.size);
+
+        info.appendChild(nameEl);
+        info.appendChild(metaEl);
+
+        var statusEl = document.createElement('div');
+        statusEl.className = 'row-status';
+        statusEl.textContent = 'Chờ';
+
+        top.appendChild(info);
+        top.appendChild(statusEl);
+
+        var errEl = document.createElement('div');
+        errEl.className = 'row-err';
+
+        var barEl = document.createElement('div');
+        barEl.className = 'row-bar';
+
+        row.appendChild(top);
+        row.appendChild(errEl);
+        row.appendChild(barEl);
+
+        item.elStatus = statusEl;
+        item.elErr = errEl;
+        item.elBar = barEl;
+        return row;
+      }
+
+      function updateRowUI(item) {
+        if (!item.elStatus) return;
+
+        if (item.state === 'queued' || item.state === 'ready') {
+          item.elStatus.className = 'row-status';
+          item.elStatus.textContent = 'Chờ';
+          item.elErr.classList.remove('show');
+          item.elBar.style.width = '0%';
+          item.elBar.classList.remove('hide');
+        } else if (item.state === 'initializing') {
+          item.elStatus.className = 'row-status';
+          item.elStatus.textContent = 'Kết nối...';
+          item.elErr.classList.remove('show');
+        } else if (item.state === 'uploading') {
+          var pct = item.size > 0 ? Math.min(99, Math.floor((item.loaded / item.size) * 100)) : 50;
+          item.elStatus.className = 'row-status';
+          item.elStatus.textContent = pct + '%';
+          item.elBar.style.width = pct + '%';
+          item.elBar.classList.remove('hide');
+        } else if (item.state === 'done') {
+          item.elStatus.className = 'row-status ok';
+          item.elStatus.textContent = '✓';
+          item.elErr.classList.remove('show');
+          item.elBar.style.width = '100%';
+          item.elBar.classList.add('hide');
+        } else if (item.state === 'error') {
+          item.elStatus.className = 'row-status err';
+          item.elStatus.innerHTML = '';
+          var retryBtn = document.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'row-retry';
+          retryBtn.textContent = 'Thử lại';
+          retryBtn.addEventListener('click', function () {
+            resetItemForRetry(item);
+            pausedForPin = false;
+            scheduleSummaryUpdate();
+            pumpQueue();
+          });
+          item.elStatus.appendChild(retryBtn);
+          item.elErr.textContent = item.errorMsg || 'Tải lên thất bại';
+          item.elErr.classList.add('show');
+          item.elBar.style.width = '0%';
+          item.elBar.classList.add('hide');
+        }
+      }
+
+      function resetItemForRetry(item) {
+        item.state = 'queued';
+        item.loaded = 0;
+        item.uploadUrl = '';
+        item.errorMsg = '';
+        updateRowUI(item);
+      }
+
+      function getConcurrency() {
+        if (forceProxy) return 2;
+        return IS_MOBILE ? 3 : 4;
+      }
+
+      function isBusy() {
+        return (
+          activeUploads > 0 ||
+          isInitializingBatch ||
+          items.some(function (it) {
+            return it.state === 'queued' || it.state === 'ready' || it.state === 'initializing';
+          })
+        );
+      }
+
+      // Main pipeline scheduler: batches session creation while saturating parallel direct uploads
+      function pumpQueue() {
+        if (pausedForPin) return;
+
+        var concurrency = getConcurrency();
+
+        // 1. Start direct/proxy workers for ready items immediately
+        while (activeUploads < concurrency) {
+          var nextReady = findFirstByState('ready');
+          if (!nextReady) break;
+          startUploadWorker(nextReady);
+        }
+
+        // 2. Prefetch next batch of resumable sessions when ready buffer runs low
+        if (!isInitializingBatch) {
+          var readyCount = countByState('ready');
+          var firstQueued = findFirstByState('queued');
+          if (firstQueued && readyCount < concurrency) {
+            initNextBatch(firstQueued.uploader);
+          }
+        }
+
+        // 3. Manage Wake Lock
+        if (isBusy()) {
+          acquireWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+
+        scheduleSummaryUpdate();
+      }
+
+      function initNextBatch(targetUploader) {
+        var batch = [];
+        for (var i = 0; i < items.length && batch.length < INIT_BATCH_SIZE; i++) {
+          if (items[i].state === 'queued' && items[i].uploader === targetUploader) {
+            batch.push(items[i]);
+          }
+        }
+        if (!batch.length) return;
+
+        isInitializingBatch = true;
+        batch.forEach(function (it) {
+          it.state = 'initializing';
+          updateRowUI(it);
+        });
+        scheduleSummaryUpdate();
+
+        callGas({
+          action: 'initBatch',
+          origin: window.location.origin,
+          uploader: targetUploader,
+          pin: currentPin,
+          files: batch.map(function (it) {
+            return {
+              name: it.name,
+              mimeType: it.mimeType,
+              size: it.size,
+            };
+          }),
+        })
+          .then(function (res) {
+            isInitializingBatch = false;
+
+            if (!res || !res.ok) {
+              var errCode = (res && res.error) || 'Không thể khởi tạo phiên tải lên';
+              if (errCode === 'PIN_REQUIRED') {
+                pausedForPin = true;
+                batch.forEach(function (it) {
+                  it.state = 'queued';
+                  updateRowUI(it);
+                });
+                elPinBox.classList.add('show');
+                elPinMsg.textContent = currentPin ? 'Mã PIN không đúng, hãy thử lại.' : '';
+                elPinInput.focus();
+                scheduleSummaryUpdate();
+                return;
+              }
+
+              batch.forEach(function (it) {
+                failItem(it, formatServerError(errCode));
+              });
+              pumpQueue();
+              return;
+            }
+
+            var sessions = Array.isArray(res.sessions) ? res.sessions : [];
+            for (var j = 0; j < batch.length; j++) {
+              var s = sessions[j];
+              if (s && s.ok && s.uploadUrl) {
+                batch[j].uploadUrl = s.uploadUrl;
+                batch[j].directCors = s.directCors !== false;
+                batch[j].state = 'ready';
+                updateRowUI(batch[j]);
+              } else {
+                failItem(batch[j], (s && s.error) || 'Không nhận được link tải lên');
+              }
+            }
+            pumpQueue();
+          })
+          .catch(function (err) {
+            isInitializingBatch = false;
+            var msg = err && err.message ? err.message : 'Lỗi kết nối máy chủ';
+            batch.forEach(function (it) {
+              failItem(it, msg);
+            });
+            pumpQueue();
+          });
+      }
+
+      function startUploadWorker(item) {
+        activeUploads++;
+        item.state = 'uploading';
+        item.loaded = 0;
+        updateRowUI(item);
+
+        uploadItem(item)
+          .then(function () {
+            item.loaded = item.size;
+            item.state = 'done';
+            updateRowUI(item);
+          })
+          .catch(function (err) {
+            failItem(item, err && err.message ? err.message : 'Lỗi tải lên');
+          })
+          .finally(function () {
+            activeUploads = Math.max(0, activeUploads - 1);
+            scheduleSummaryUpdate();
+            pumpQueue();
+          });
+      }
+
+      function failItem(item, message) {
+        item.state = 'error';
+        item.loaded = 0;
+        item.errorMsg = message;
+        updateRowUI(item);
+      }
+
+      function uploadItem(item) {
+        if (forceProxy || item.directCors === false) {
+          return uploadViaProxy(item);
+        }
+
+        return uploadDirect(item).catch(function (err) {
+          if (err instanceof CorsBlockedError) {
+            // Seamlessly fall back to Apps Script chunk proxy using the exact same Drive session URL
+            forceProxy = true;
+            item.loaded = 0;
+            updateRowUI(item);
+            return uploadViaProxy(item);
+          }
+          throw err;
+        });
+      }
+
+      // Direct browser -> Google Drive upload (full line speed, unlimited size)
+      function uploadDirect(item) {
+        if (item.size <= DIRECT_SINGLE_PUT_MAX) {
+          return uploadDirectSingle(item);
+        }
+        return uploadDirectChunked(item);
+      }
+
+      function uploadDirectSingle(item) {
+        var attempt = 0;
+
+        function run() {
+          attempt++;
+          return xhrPut({
+            url: item.uploadUrl,
+            body: item.size === 0 ? '' : item.file,
+            contentType: item.mimeType,
+            onProgress: function (loaded) {
+              item.loaded = Math.min(item.size, loaded);
+              updateRowUI(item);
+              scheduleSummaryUpdate();
+            },
+          }).then(function (res) {
+            if (res.status === 200 || res.status === 201) {
+              return;
+            }
+            if (res.status === 0) {
+              if (attempt === 1) {
+                return delay(600).then(run);
+              }
+              throw new CorsBlockedError('Trình duyệt chặn PUT trực tiếp');
+            }
+            if ((res.status === 404 || res.status === 410) && attempt <= 2) {
+              return reinitSingleSession(item).then(run);
+            }
+            if ((res.status >= 500 || res.status === 429) && attempt <= MAX_RETRIES) {
+              return delay(attempt * 1200).then(run);
+            }
+            throw new Error('Google Drive trả về lỗi HTTP ' + res.status);
+          });
+        }
+
+        return run();
+      }
+
+      function uploadDirectChunked(item) {
+        var total = item.size;
+        var offset = 0;
+        var consecutiveErrors = 0;
+
+        function nextChunk() {
+          if (offset >= total) return Promise.resolve();
+
+          var end = Math.min(offset + DIRECT_CHUNK_SIZE, total);
+          var slice = item.file.slice(offset, end);
+          var contentRange = 'bytes ' + offset + '-' + (end - 1) + '/' + total;
+
+          return xhrPut({
+            url: item.uploadUrl,
+            body: slice,
+            contentType: item.mimeType,
+            contentRange: contentRange,
+            onProgress: function (loaded) {
+              item.loaded = Math.min(total, offset + loaded);
+              updateRowUI(item);
+              scheduleSummaryUpdate();
+            },
+          }).then(function (res) {
+            if (res.status === 200 || res.status === 201) {
+              item.loaded = total;
+              return;
+            }
+
+            if (res.status === 308) {
+              consecutiveErrors = 0;
+              var ackEnd = parseRangeHeaderEnd(res.range);
+              offset = ackEnd !== null ? ackEnd + 1 : end;
+              item.loaded = Math.min(total, offset);
+              updateRowUI(item);
+              scheduleSummaryUpdate();
+              return nextChunk();
+            }
+
+            // CORS block check only before any byte is acknowledged
+            if (res.status === 0 && offset === 0) {
+              consecutiveErrors++;
+              if (consecutiveErrors === 1) {
+                return delay(600).then(nextChunk);
+              }
+              throw new CorsBlockedError('Trình duyệt chặn PUT trực tiếp');
+            }
+
+            if ((res.status === 404 || res.status === 410) && consecutiveErrors < 2) {
+              consecutiveErrors++;
+              offset = 0;
+              return reinitSingleSession(item).then(nextChunk);
+            }
+
+            if (
+              (res.status === 0 || res.status >= 500 || res.status === 429) &&
+              consecutiveErrors < MAX_RETRIES
+            ) {
+              consecutiveErrors++;
+              return delay(consecutiveErrors * 1500)
+                .then(function () {
+                  return queryUploadOffset(item.uploadUrl, total);
+                })
+                .then(function (statusRes) {
+                  if (statusRes.done) {
+                    item.loaded = total;
+                    return;
+                  }
+                  if (statusRes.nextOffset !== null) {
+                    offset = statusRes.nextOffset;
+                  }
+                  return nextChunk();
+                });
+            }
+
+            throw new Error('Lỗi tải đoạn tệp (HTTP ' + res.status + ')');
+          });
+        }
+
+        return nextChunk();
+      }
+
+      function queryUploadOffset(uploadUrl, total) {
+        return xhrPut({
+          url: uploadUrl,
+          body: '',
+          contentRange: 'bytes */' + total,
+        })
+          .then(function (res) {
+            if (res.status === 200 || res.status === 201) {
+              return { done: true, nextOffset: total };
+            }
+            if (res.status === 308) {
+              var ackEnd = parseRangeHeaderEnd(res.range);
+              return { done: false, nextOffset: ackEnd !== null ? ackEnd + 1 : 0 };
+            }
+            return { done: false, nextOffset: null };
+          })
+          .catch(function () {
+            return { done: false, nextOffset: null };
+          });
+      }
+
+      function reinitSingleSession(item) {
+        return callGas({
+          action: 'initBatch',
+          origin: window.location.origin,
+          uploader: item.uploader,
+          pin: currentPin,
+          files: [{ name: item.name, mimeType: item.mimeType, size: item.size }],
+        }).then(function (res) {
+          var s = res && res.ok && res.sessions && res.sessions[0];
+          if (!s || !s.ok || !s.uploadUrl) {
+            throw new Error((s && s.error) || 'Không thể tạo lại phiên tải lên');
+          }
+          item.uploadUrl = s.uploadUrl;
+          item.directCors = s.directCors !== false;
+        });
+      }
+
+      // Automatic fallback: stream 4 MB chunks through Apps Script to the exact same Drive session URL
+      function uploadViaProxy(item) {
+        var total = item.size;
+        if (total === 0) {
+          return callGas({
+            action: 'proxyChunk',
+            pin: currentPin,
+            uploadUrl: item.uploadUrl,
+            mimeType: item.mimeType,
+            start: 0,
+            end: 0,
+            total: 0,
+            chunkBase64: '',
+          }).then(function (res) {
+            if (!res || !res.ok) {
+              throw new Error((res && res.error) || 'Lỗi tải tệp rỗng');
+            }
+          });
+        }
+
+        var offset = 0;
+
+        function nextProxyChunk() {
+          if (offset >= total) return Promise.resolve();
+
+          var end = Math.min(offset + PROXY_CHUNK_SIZE, total);
+          var slice = item.file.slice(offset, end);
+
+          return blobToBase64(slice).then(function (b64) {
+            var attempt = 0;
+
+            function sendChunk() {
+              attempt++;
+              return callGas({
+                action: 'proxyChunk',
+                pin: currentPin,
+                uploadUrl: item.uploadUrl,
+                mimeType: item.mimeType,
+                start: offset,
+                end: end - 1,
+                total: total,
+                chunkBase64: b64,
+              }).then(function (res) {
+                if (res && res.ok) {
+                  var ackEnd = parseRangeHeaderEnd(res.range);
+                  offset = res.done ? total : ackEnd !== null ? ackEnd + 1 : end;
+                  item.loaded = Math.min(total, offset);
+                  updateRowUI(item);
+                  scheduleSummaryUpdate();
+                  if (res.done) return;
+                  return nextProxyChunk();
+                }
+
+                if (attempt <= MAX_RETRIES) {
+                  return delay(attempt * 1200).then(sendChunk);
+                }
+                throw new Error((res && res.error) || 'Lỗi truyền tệp qua máy chủ dự phòng');
+              });
+            }
+
+            return sendChunk();
+          });
+        }
+
+        return nextProxyChunk();
+      }
+
+      // Low-level XHR PUT wrapper with real-time byte progress
+      function xhrPut(opts) {
+        return new Promise(function (resolve) {
+          var xhr = new XMLHttpRequest();
+          xhr.open('PUT', opts.url, true);
+
+          if (opts.contentType) {
+            xhr.setRequestHeader('Content-Type', opts.contentType);
+          }
+          if (opts.contentRange) {
+            xhr.setRequestHeader('Content-Range', opts.contentRange);
+          }
+
+          if (opts.onProgress && xhr.upload) {
+            xhr.upload.onprogress = function (e) {
+              if (e.lengthComputable) {
+                opts.onProgress(e.loaded);
+              }
+            };
+          }
+
+          xhr.onload = function () {
+            var range = '';
+            try {
+              range = xhr.getResponseHeader('Range') || '';
+            } catch (_) {}
+            resolve({
+              status: xhr.status,
+              range: range,
+              text: xhr.responseText || '',
+            });
+          };
+
+          xhr.onerror = function () {
+            resolve({ status: 0, range: '', text: '' });
+          };
+
+          xhr.onabort = function () {
+            resolve({ status: 0, range: '', text: '' });
+          };
+
+          xhr.send(opts.body);
+        });
+      }
+
+      // Call Google Apps Script Web App (external fetch with text/plain to skip CORS preflight, or google.script.run)
+      function callGas(payload) {
+        if (GAS_URL && GAS_URL.indexOf('PASTE_YOUR_') === -1 && /^https?:\/\//i.test(GAS_URL)) {
+          return fetch(GAS_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8',
+            },
+            body: JSON.stringify(payload),
+          }).then(function (res) {
+            return res.text().then(function (txt) {
+              try {
+                return JSON.parse(txt);
+              } catch (_) {
+                throw new Error('Phản hồi không hợp lệ từ Apps Script (HTTP ' + res.status + ')');
+              }
+            });
+          });
+        }
+
+        if (HAS_GAS_RUNTIME) {
+          return new Promise(function (resolve, reject) {
+            window.google.script.run
+              .withSuccessHandler(function (txt) {
+                try {
+                  resolve(typeof txt === 'string' ? JSON.parse(txt) : txt);
+                } catch (err) {
+                  reject(err);
+                }
+              })
+              .withFailureHandler(function (err) {
+                reject(new Error((err && err.message) || String(err)));
+              })
+              .handleClientRequest(JSON.stringify(payload));
+          });
+        }
+
+        return Promise.reject(new Error('Chưa cấu hình GAS_URL'));
+      }
+
+      // Summary bar & rolling upload speed (throttled to 150ms)
+      function scheduleSummaryUpdate() {
+        if (summaryTimer) return;
+        summaryTimer = setTimeout(function () {
+          summaryTimer = null;
+          renderSummary();
+        }, 120);
+      }
+
+      function renderSummary() {
+        if (!items.length) return;
+
+        var totalBytes = 0;
+        var loadedBytes = 0;
+        var doneCount = 0;
+        var errCount = 0;
+        var activeCount = 0;
+
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          totalBytes += it.size;
+          if (it.state === 'done') {
+            loadedBytes += it.size;
+            doneCount++;
+          } else if (it.state === 'error') {
+            errCount++;
+          } else {
+            loadedBytes += it.loaded;
+            activeCount++;
+          }
+        }
+
+        var totalCount = items.length;
+        var pct =
+          totalBytes > 0
+            ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100))
+            : Math.round((doneCount / totalCount) * 100);
+
+        // Rolling 3-second speed calculation
+        var now = Date.now();
+        var speedText = '';
+        if (activeCount > 0) {
+          if (speedSamples.length && loadedBytes < speedSamples[speedSamples.length - 1].b) {
+            speedSamples = [];
+          }
+          speedSamples.push({ t: now, b: loadedBytes });
+          while (speedSamples.length > 2 && now - speedSamples[0].t > 3000) {
+            speedSamples.shift();
+          }
+          if (speedSamples.length >= 2) {
+            var dt = (now - speedSamples[0].t) / 1000;
+            var db = loadedBytes - speedSamples[0].b;
+            if (dt > 0.25 && db > 0) {
+              speedText = ' • ' + formatBytes(db / dt) + '/s';
+            }
+          }
+        } else {
+          speedSamples = [];
+        }
+
+        elTotalFill.style.width = pct + '%';
+        elTotalFill.classList.remove('done', 'has-err');
+        elSummaryPct.textContent = pct + '%';
+
+        if (pausedForPin) {
+          elSummaryText.textContent = 'Cần mã PIN để tiếp tục (' + totalCount + ' tệp)';
+          elActionBtn.hidden = true;
+        } else if (activeCount > 0) {
+          elSummaryText.textContent = 'Đang tải ' + doneCount + '/' + totalCount + speedText;
+          elActionBtn.hidden = true;
+        } else if (errCount > 0) {
+          elTotalFill.classList.add('has-err');
+          elSummaryText.textContent = 'Xong ' + doneCount + '/' + totalCount + ' • ' + errCount + ' lỗi';
+          elActionBtn.textContent = 'Thử lại lỗi';
+          elActionBtn.hidden = false;
+        } else {
+          elTotalFill.classList.add('done');
+          elSummaryText.textContent = 'Đã tải xong ' + doneCount + '/' + totalCount + ' tệp';
+          elActionBtn.textContent = 'Xoá danh sách';
+          elActionBtn.hidden = false;
+        }
+      }
+
+      // Utilities
+      function findFirstByState(state) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].state === state) return items[i];
+        }
+        return null;
+      }
+
+      function countByState(state) {
+        var n = 0;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].state === state) n++;
+        }
+        return n;
+      }
+
+      function inferMimeType(file) {
+        if (file && file.type && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.type)) {
+          return file.type.toLowerCase();
+        }
+        var name = (file && file.name) || '';
+        var dot = name.lastIndexOf('.');
+        if (dot !== -1) {
+          var ext = name.slice(dot + 1).toLowerCase();
+          if (EXT_MIME[ext]) return EXT_MIME[ext];
+        }
+        return 'application/octet-stream';
+      }
+
+      function parseRangeHeaderEnd(rangeHeader) {
+        if (!rangeHeader) return null;
+        var match = /bytes=\d+-(\d+)/i.exec(String(rangeHeader));
+        return match ? parseInt(match[1], 10) : null;
+      }
+
+      function blobToBase64(blob) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var res = String(reader.result || '');
+            var comma = res.indexOf(',');
+            resolve(comma !== -1 ? res.slice(comma + 1) : res);
+          };
+          reader.onerror = function () {
+            reject(new Error('Không đọc được tệp trên thiết bị'));
+          };
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      function hasFiles(e) {
+        return Boolean(
+          e && e.dataTransfer && e.dataTransfer.types &&
+          Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') !== -1
+        );
+      }
+
+      function extractDroppedFiles(dataTransfer) {
+        var dtItems = dataTransfer && dataTransfer.items;
+        if (dtItems && dtItems.length && typeof dtItems[0].webkitGetAsEntry === 'function') {
+          var tasks = [];
+          for (var i = 0; i < dtItems.length; i++) {
+            var entry = dtItems[i].webkitGetAsEntry();
+            if (entry) tasks.push(traverseEntry(entry));
+          }
+          return Promise.all(tasks).then(function (groups) {
+            return groups.reduce(function (acc, g) { return acc.concat(g); }, []);
+          });
+        }
+        return Promise.resolve(
+          dataTransfer && dataTransfer.files ? Array.prototype.slice.call(dataTransfer.files) : []
+        );
+      }
+
+      function traverseEntry(entry) {
+        if (entry.isFile) {
+          return new Promise(function (resolve) {
+            entry.file(
+              function (file) { resolve([file]); },
+              function () { resolve([]); }
+            );
+          });
+        }
+        if (entry.isDirectory) {
+          return new Promise(function (resolve) {
+            var reader = entry.createReader();
+            var all = [];
+            function readMore() {
+              reader.readEntries(
+                function (entries) {
+                  if (!entries.length) {
+                    Promise.all(all.map(traverseEntry)).then(function (groups) {
+                      resolve(groups.reduce(function (a, g) { return a.concat(g); }, []));
+                    });
+                    return;
+                  }
+                  all = all.concat(Array.prototype.slice.call(entries));
+                  readMore();
+                },
+                function () { resolve([]); }
+              );
+            }
+            readMore();
+          });
+        }
+        return Promise.resolve([]);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes < 0) return '0 B';
+        if (bytes < 1024) return Math.round(bytes) + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      }
+
+      function formatServerError(code) {
+        if (code === 'ORIGIN_NOT_ALLOWED') return 'Domain này chưa được phép tải lên';
+        if (code === 'PIN_REQUIRED') return 'Sai mã PIN';
+        return String(code);
+      }
+
+      function delay(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+
+      function acquireWakeLock() {
+        if (!navigator.wakeLock || wakeLock) return;
+        navigator.wakeLock.request('screen').then(function (lock) {
+          wakeLock = lock;
+          wakeLock.addEventListener('release', function () {
+            wakeLock = null;
+          });
+        }).catch(function () {});
+      }
+
+      function releaseWakeLock() {
+        if (!wakeLock) return;
+        wakeLock.release().catch(function () {});
+        wakeLock = null;
+      }
+    })();
+  </script>
+</body>
+</html>
