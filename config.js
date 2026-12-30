@@ -10,6 +10,7 @@ window.UPLOADER_CONFIG = {
   TITLE: 'Tải ảnh lên',
   SUBTITLE: 'Giữ nguyên chất lượng gốc • Không cần đăng nhập',
 
-  // Hiển thị ô nhập tên người gửi (không bắt buộc, tự tạo thư mục con theo tên)
+  // Hiển thị ô nhập tên người gửi (tự tạo thư mục con theo tên) & bắt buộc nhập trước khi chọn ảnh
   SHOW_NAME_INPUT: true,
+  REQUIRE_NAME: true,
 };
