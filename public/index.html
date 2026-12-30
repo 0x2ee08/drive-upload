@@ -397,6 +397,8 @@
       position: relative;
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
+      content-visibility: auto;
+      contain-intrinsic-size: auto 54px;
     }
 
     .row:last-child {
@@ -498,11 +500,15 @@
   <main class="wrap">
     <header>
       <h1 id="title">Tải ảnh lên</h1>
-      <p class="sub" id="subtitle">Giữ nguyên chất lượng gốc • Không cần đăng nhập</p>
+      <p class="sub" id="subtitle" hidden></p>
     </header>
 
     <div id="setup-banner" class="banner">
-      Chưa cấu hình <code>GAS_URL</code> trong file <code>config.js</code>. Hãy dán link Web App Google Apps Script (kết thúc bằng <code>/exec</code>) để kích hoạt tải lên.
+      Chưa cấu hình <code>GAS_URL</code> trong <code>config.js</code>.
+    </div>
+
+    <div id="webview-banner" class="banner">
+      Nên bấm <strong>⋮</strong> (hoặc <strong>⋯</strong>) → <strong>Mở bằng Chrome / Safari</strong> để chọn nhiều ảnh ổn định hơn.
     </div>
 
     <input
@@ -512,10 +518,10 @@
       maxlength="80"
       required
       autocomplete="name"
-      placeholder="Tên của bạn (bắt buộc)"
-      aria-label="Tên của bạn (bắt buộc)"
+      placeholder="Tên *"
+      aria-label="Tên"
     >
-    <div id="name-err" class="field-err" role="alert">Vui lòng nhập tên của bạn trước khi chọn ảnh.</div>
+    <div id="name-err" class="field-err" role="alert">Nhập tên trước khi chọn ảnh</div>
 
     <div id="pin-box" class="pin-box">
       <div class="pin-row">
@@ -525,10 +531,10 @@
           type="password"
           inputmode="text"
           autocomplete="off"
-          placeholder="Nhập mã PIN để tải lên"
+          placeholder="Mã PIN"
           aria-label="Mã PIN"
         >
-        <button id="pin-submit" class="btn-primary" type="button">Xác nhận</button>
+        <button id="pin-submit" class="btn-primary" type="button">OK</button>
       </div>
       <div id="pin-msg" class="pin-msg"></div>
     </div>
@@ -539,21 +545,18 @@
         <path d="M7 9l5-5 5 5"></path>
         <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
       </svg>
-      <span class="drop-title" id="drop-title">Chọn ảnh hoặc video</span>
-      <span class="drop-hint">Chọn nhiều tệp cùng lúc • Không giới hạn dung lượng</span>
+      <span class="drop-title" id="drop-title">Chọn ảnh / video</span>
     </button>
 
     <div id="picker-wait" class="picker-wait" aria-live="polite">
-      Đang lấy ảnh từ thiết bị, vui lòng chờ giây lát...
+      Đang lấy ảnh...
     </div>
 
     <div class="alt-picker">
-      <button id="any-btn" class="link-btn" type="button">Hoặc chọn loại tệp khác (ZIP, RAW, tài liệu...)</button>
+      <button id="any-btn" class="link-btn" type="button">Chọn tệp khác</button>
     </div>
 
-    <p id="ios-tip" class="ios-tip">
-      Mẹo iPhone: chọn mỗi lần ~30–50 ảnh để tránh treo trình chọn ảnh (bạn có thể chọn thêm đợt tiếp theo ngay khi đang tải).
-    </p>
+    <p id="mobile-tip" class="ios-tip"></p>
 
     <input id="media-input" class="sr-only" type="file" multiple accept="image/*,video/*">
     <input id="any-input" class="sr-only" type="file" multiple>
@@ -590,13 +593,31 @@
 
       var INIT_BATCH_SIZE = 10;
       var DIRECT_SINGLE_PUT_MAX = 32 * 1024 * 1024; // 32 MB: single PUT for max photo speed
-      var DIRECT_CHUNK_SIZE = 16 * 1024 * 1024;     // 16 MB (exact multiple of 256 KiB)
       var PROXY_CHUNK_SIZE = 4 * 1024 * 1024;       // 4 MB (exact multiple of 256 KiB)
+      var XHR_STALL_TIMEOUT_MS = 45000;             // Abort stalled socket if 0 bytes move for 45s
       var MAX_RETRIES = 3;
-      var IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      var UA = navigator.userAgent || '';
+      var IS_IOS = /iPhone|iPad|iPod/i.test(UA) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var IS_MOBILE = window.innerWidth < 640 || IS_IOS || /Android/i.test(navigator.userAgent);
+      var IS_ANDROID = /Android/i.test(UA);
+      var IS_MOBILE = window.innerWidth < 640 || IS_IOS || IS_ANDROID;
+      var IS_IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|Messenger|Zalo|Instagram|Line\/|TikTok|MicroMessenger/i.test(UA);
+      var DIRECT_CHUNK_SIZE = (IS_MOBILE ? 8 : 16) * 1024 * 1024; // Exact multiple of 256 KiB
       var REQUIRE_NAME = cfg.REQUIRE_NAME !== false;
+
+      var MIME_EXT = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/gif': 'gif',
+        'image/webp': 'webp',
+        'image/heic': 'heic',
+        'image/heif': 'heif',
+        'image/avif': 'avif',
+        'video/mp4': 'mp4',
+        'video/quicktime': 'mov',
+        'video/webm': 'webm',
+        'video/3gpp': '3gp',
+      };
 
       var EXT_MIME = {
         jpg: 'image/jpeg',
@@ -633,6 +654,7 @@
       var elTitle = document.getElementById('title');
       var elSubtitle = document.getElementById('subtitle');
       var elSetupBanner = document.getElementById('setup-banner');
+      var elWebviewBanner = document.getElementById('webview-banner');
       var elNameInput = document.getElementById('name-input');
       var elNameErr = document.getElementById('name-err');
       var elPinBox = document.getElementById('pin-box');
@@ -642,7 +664,7 @@
       var elDropzone = document.getElementById('dropzone');
       var elDropTitle = document.getElementById('drop-title');
       var elPickerWait = document.getElementById('picker-wait');
-      var elIosTip = document.getElementById('ios-tip');
+      var elMobileTip = document.getElementById('mobile-tip');
       var elAnyBtn = document.getElementById('any-btn');
       var elMediaInput = document.getElementById('media-input');
       var elAnyInput = document.getElementById('any-input');
@@ -660,6 +682,9 @@
       }
       if (cfg.SUBTITLE) {
         elSubtitle.textContent = cfg.SUBTITLE;
+        elSubtitle.hidden = false;
+      } else {
+        elSubtitle.hidden = true;
       }
       if (cfg.SHOW_NAME_INPUT === false) {
         elNameInput.style.display = 'none';
@@ -667,13 +692,20 @@
       }
       if (!REQUIRE_NAME) {
         elNameInput.required = false;
-        elNameInput.placeholder = 'Tên của bạn (không bắt buộc)';
+        elNameInput.placeholder = 'Tên';
       }
       if (!IS_MOBILE) {
         elDropTitle.textContent = 'Kéo thả hoặc chọn ảnh, video';
       }
       if (IS_IOS) {
-        elIosTip.classList.add('show');
+        elMobileTip.textContent = 'Chọn tầm 30–50 ảnh mỗi lần cho đỡ lag';
+        elMobileTip.classList.add('show');
+      } else if (IS_ANDROID) {
+        elMobileTip.textContent = 'Chọn tầm 50 ảnh mỗi lần cho đỡ lag';
+        elMobileTip.classList.add('show');
+      }
+      if (IS_IN_APP_BROWSER) {
+        elWebviewBanner.classList.add('show');
       }
       if (!IS_CONFIGURED) {
         elSetupBanner.classList.add('show');
@@ -725,6 +757,8 @@
       var isInitializingBatch = false;
       var pausedForPin = false;
       var forceProxy = false;
+      var hasDirectSuccess = false;
+      var seenFileKeys = Object.create(null);
       var speedSamples = [];
       var summaryTimer = null;
       var wakeLock = null;
@@ -878,6 +912,7 @@
           pumpQueue();
         } else if (activeUploads === 0 && !isInitializingBatch) {
           items = [];
+          seenFileKeys = Object.create(null);
           speedSamples = [];
           elList.innerHTML = '';
           elList.classList.remove('show');
@@ -915,18 +950,32 @@
 
         var uploaderName = elNameInput.value.trim();
         var frag = document.createDocumentFragment();
+        var addedCount = 0;
 
         for (var i = 0; i < fileList.length; i++) {
           var file = fileList[i];
           if (!file) continue;
 
+          var mimeType = inferMimeType(file);
+          var safeName = normalizeFileName(file.name, mimeType);
+          var size = file.size || 0;
+          var dedupKey = size > 0 ? (uploaderName + '|' + safeName + '|' + size + '|' + (file.lastModified || 0)) : '';
+
+          if (dedupKey && seenFileKeys[dedupKey]) {
+            continue;
+          }
+          if (dedupKey) {
+            seenFileKeys[dedupKey] = true;
+          }
+
           var item = {
             id: nextItemId++,
             file: file,
-            name: file.name || ('image_' + Date.now() + '.jpg'),
-            size: file.size || 0,
-            mimeType: inferMimeType(file),
+            name: safeName,
+            size: size,
+            mimeType: mimeType,
             uploader: uploaderName,
+            dedupKey: dedupKey,
             state: 'queued', // queued | initializing | ready | uploading | done | error
             loaded: 0,
             uploadUrl: '',
@@ -939,9 +988,10 @@
 
           frag.appendChild(createRowElement(item));
           items.push(item);
+          addedCount++;
         }
 
-        if (!items.length) return;
+        if (!addedCount) return;
 
         elList.appendChild(frag);
         elList.classList.add('show');
@@ -1046,6 +1096,7 @@
         item.loaded = 0;
         item.uploadUrl = '';
         item.errorMsg = '';
+        if (item.dedupKey) seenFileKeys[item.dedupKey] = true;
         updateRowUI(item);
       }
 
@@ -1203,6 +1254,7 @@
         item.state = 'error';
         item.loaded = 0;
         item.errorMsg = message;
+        if (item.dedupKey) delete seenFileKeys[item.dedupKey];
         updateRowUI(item);
       }
 
@@ -1247,13 +1299,20 @@
             },
           }).then(function (res) {
             if (res.status === 200 || res.status === 201) {
+              hasDirectSuccess = true;
               return;
             }
             if (res.status === 0) {
-              if (attempt === 1) {
-                return delay(600).then(run);
+              if (!hasDirectSuccess && navigator.onLine !== false) {
+                if (attempt === 1) {
+                  return delay(600).then(run);
+                }
+                throw new CorsBlockedError('Trình duyệt chặn PUT trực tiếp');
               }
-              throw new CorsBlockedError('Trình duyệt chặn PUT trực tiếp');
+              if (attempt <= MAX_RETRIES) {
+                return waitForOnline(attempt * 1500).then(run);
+              }
+              throw new Error('Mất kết nối mạng khi đang tải lên');
             }
             if ((res.status === 404 || res.status === 410) && attempt <= 2) {
               return reinitSingleSession(item).then(run);
@@ -1292,11 +1351,13 @@
             },
           }).then(function (res) {
             if (res.status === 200 || res.status === 201) {
+              hasDirectSuccess = true;
               item.loaded = total;
               return;
             }
 
             if (res.status === 308) {
+              hasDirectSuccess = true;
               consecutiveErrors = 0;
               var ackEnd = parseRangeHeaderEnd(res.range);
               offset = ackEnd !== null ? ackEnd + 1 : end;
@@ -1306,8 +1367,8 @@
               return nextChunk();
             }
 
-            // CORS block check only before any byte is acknowledged
-            if (res.status === 0 && offset === 0) {
+            // CORS block check only before any direct response succeeds & while online
+            if (res.status === 0 && offset === 0 && !hasDirectSuccess && navigator.onLine !== false) {
               consecutiveErrors++;
               if (consecutiveErrors === 1) {
                 return delay(600).then(nextChunk);
@@ -1326,7 +1387,7 @@
               consecutiveErrors < MAX_RETRIES
             ) {
               consecutiveErrors++;
-              return delay(consecutiveErrors * 1500)
+              return waitForOnline(consecutiveErrors * 1500)
                 .then(function () {
                   return queryUploadOffset(item.uploadUrl, total);
                 })
@@ -1454,10 +1515,28 @@
         return nextProxyChunk();
       }
 
-      // Low-level XHR PUT wrapper with real-time byte progress
+      // Low-level XHR PUT wrapper with real-time byte progress & stall watchdog
       function xhrPut(opts) {
         return new Promise(function (resolve) {
           var xhr = new XMLHttpRequest();
+          var settled = false;
+          var stallTimer = null;
+
+          function finish(result) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(stallTimer);
+            resolve(result);
+          }
+
+          function bumpWatchdog() {
+            clearTimeout(stallTimer);
+            stallTimer = setTimeout(function () {
+              try { xhr.abort(); } catch (_) {}
+              finish({ status: 0, range: '', text: '' });
+            }, XHR_STALL_TIMEOUT_MS);
+          }
+
           xhr.open('PUT', opts.url, true);
 
           if (opts.contentType) {
@@ -1467,9 +1546,10 @@
             xhr.setRequestHeader('Content-Range', opts.contentRange);
           }
 
-          if (opts.onProgress && xhr.upload) {
+          if (xhr.upload) {
             xhr.upload.onprogress = function (e) {
-              if (e.lengthComputable) {
+              bumpWatchdog();
+              if (opts.onProgress && e.lengthComputable) {
                 opts.onProgress(e.loaded);
               }
             };
@@ -1480,7 +1560,7 @@
             try {
               range = xhr.getResponseHeader('Range') || '';
             } catch (_) {}
-            resolve({
+            finish({
               status: xhr.status,
               range: range,
               text: xhr.responseText || '',
@@ -1488,13 +1568,14 @@
           };
 
           xhr.onerror = function () {
-            resolve({ status: 0, range: '', text: '' });
+            finish({ status: 0, range: '', text: '' });
           };
 
           xhr.onabort = function () {
-            resolve({ status: 0, range: '', text: '' });
+            finish({ status: 0, range: '', text: '' });
           };
 
+          bumpWatchdog();
           xhr.send(opts.body);
         });
       }
@@ -1650,6 +1731,40 @@
           if (EXT_MIME[ext]) return EXT_MIME[ext];
         }
         return 'application/octet-stream';
+      }
+
+      function normalizeFileName(rawName, mimeType) {
+        var name = String(rawName || '').trim();
+        var ext = MIME_EXT[mimeType] || '';
+        if (!name) {
+          return 'file_' + Date.now() + (ext ? '.' + ext : '');
+        }
+        // Android content:// URIs sometimes omit the extension (e.g. "1000012345")
+        if (ext && !/\.[a-z0-9]{2,5}$/i.test(name)) {
+          return name + '.' + ext;
+        }
+        return name;
+      }
+
+      function waitForOnline(fallbackDelayMs) {
+        if (navigator.onLine !== false) {
+          return delay(fallbackDelayMs);
+        }
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            window.removeEventListener('online', onOnline);
+            resolve();
+          }
+          function onOnline() {
+            setTimeout(finish, 500);
+          }
+          var timer = setTimeout(finish, 60000);
+          window.addEventListener('online', onOnline);
+        });
       }
 
       function parseRangeHeaderEnd(rangeHeader) {
